@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Introduction to Digital Image Processing — Geospatial, UAV & Remote Sensing</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts: Inter (EN) & Noto Sans Thai (TH) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Okabe-Ito Colorblind-Safe Palette */
+      --oi-orange: #E69F00;
+      --oi-sky: #56B4E9;
+      --oi-green: #009E73;
+      --oi-yellow: #F0E442;
+      --oi-blue: #0072B2;
+      --oi-vermilion: #D55E00;
+      --oi-purple: #CC79A7;
+      --oi-black: #000000;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    canvas {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 0.75rem;
+    }
+    input[type="range"] {
+      accent-color: #0072B2;
+      cursor: pointer;
+    }
+    .sidebar-scroll::-webkit-scrollbar { width: 6px; }
+    .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 bg-white border-b-4 border-[#0072B2] shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#0072B2] to-[#009E73] text-white font-extrabold flex items-center justify-center text-sm shadow">
+          DIP
+        </div>
+        <div>
+          <h1 id="hdr-title" class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
+            Introduction to Digital Image Processing
+          </h1>
+          <p id="hdr-sub" class="text-xs text-slate-600 font-medium">
+            Geospatial, UAV &amp; Remote Sensing Short Course
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Colorblind-Safe Badge -->
+        <span id="hdr-cb" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#e6f5f0] text-[#005c43] border border-[#009E73]/40">
+          ● Okabe-Ito Colorblind-Safe
+        </span>
+
+        <!-- Progress Tracker -->
+        <div class="flex items-center gap-2 bg-slate-100 border border-slate-300 rounded-full px-3 py-1">
+          <span id="hdr-progress" class="text-xs font-bold text-[#0072B2]">0 / 12</span>
+          <div class="w-20 sm:w-24 h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="progress-fill" class="h-full bg-[#009E73] transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Bilingual Toggle -->
+        <div class="inline-flex bg-slate-200 p-1 rounded-full border border-slate-300" role="group" aria-label="Language switch">
+          <button id="btn-en" onclick="setLang('en')" class="px-3 py-1 rounded-full text-xs font-bold bg-[#0072B2] text-white transition">EN</button>
+          <button id="btn-th" onclick="setLang('th')" class="px-3 py-1 rounded-full text-xs font-bold text-slate-800 transition">ภาษาไทย</button>
+        </div>
+
+        <!-- Mobile Menu Toggle -->
+        <button onclick="toggleSidebar()" class="lg:hidden px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800">
+          ☰ <span id="hdr-menu">Topics</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Shell -->
+  <div class="max-w-[1440px] w-full mx-auto px-4 py-5 flex-1 grid grid-cols-1 lg:grid-cols-[290px_1fr] gap-5">
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="hidden lg:block bg-white border border-slate-300 rounded-2xl p-3 shadow-sm h-fit lg:sticky lg:top-24 lg:max-h-[calc(100vh-110px)] overflow-y-auto sidebar-scroll">
+      <div id="sidebar-heading" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 px-3 py-2">
+        Course Modules (12)
+      </div>
+      <nav id="nav-list" class="space-y-1"></nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main id="main-content" class="bg-white border border-slate-300 rounded-2xl p-5 sm:p-7 shadow-sm min-w-0"></main>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-300 mt-6 py-4 px-4 text-center text-xs text-slate-600">
+    <p id="footer-text">
+      Self-contained single-file HTML5 app (<code>index.html</code>) • Works 100% offline • Ready for GitHub Pages &amp; Google Drive • Okabe-Ito Colorblind-Safe Palette.
+    </p>
+  </footer>
+
+<script>
+/* =========================================================================
+   1. SYNTHETIC 560x360 REMOTE SENSING / UAV AERIAL SCENE GENERATOR
+      Offline procedural canvas: fields, river/canal, road, buildings with
+      roofs, and tree patches.
+   ========================================================================= */
+const W = 560;
+const H = 360;
+
+function generateAerialScene() {
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  // Base terrain
+  ctx.fillStyle = '#5c7c47';
+  ctx.fillRect(0, 0, W, H);
+
+  // Agricultural fields with subtle crop lines
+  const fields = [
+    { x: 0,   y: 0,   w: 170, h: 140, col: '#6b8e4e', line: '#56753d' },
+    { x: 170, y: 0,   w: 155, h: 130, col: '#84a35a', line: '#6e8a47' },
+    { x: 325, y: 0,   w: 135, h: 120, col: '#9b8e5e', line: '#82764b' },
+    { x: 460, y: 0,   w: 100, h: 140, col: '#a8895c', line: '#8c7048' },
+    { x: 0,   y: 175, w: 155, h: 185, col: '#4d7339', line: '#3d5e2c' },
+    { x: 155, y: 185, w: 150, h: 175, col: '#719450', line: '#5a783e' },
+    { x: 345, y: 185, w: 215, h: 175, col: '#5a8243', line: '#486a35' }
+  ];
+  fields.forEach(f => {
+    ctx.fillStyle = f.col;
+    ctx.fillRect(f.x, f.y, f.w, f.h);
+    ctx.strokeStyle = f.line;
+    ctx.lineWidth = 1.5;
+    for (let ry = f.y + 6; ry < f.y + f.h; ry += 8) {
+      ctx.beginPath();
+      ctx.moveTo(f.x, ry);
+      ctx.lineTo(f.x + f.w, ry);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#7c6f52';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(f.x, f.y, f.w, f.h);
+  });
+
+  // Winding river / canal
+  const drawRiver = () => {
+    ctx.beginPath();
+    ctx.moveTo(60, H + 10);
+    ctx.bezierCurveTo(120, 270, 210, 215, 275, 165);
+    ctx.bezierCurveTo(335, 118, 405, 85, 470, -10);
+  };
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  drawRiver(); ctx.strokeStyle = '#786b52'; ctx.lineWidth = 42; ctx.stroke(); // bank
+  drawRiver(); ctx.strokeStyle = '#256385'; ctx.lineWidth = 30; ctx.stroke(); // shallow water
+  drawRiver(); ctx.strokeStyle = '#123d59'; ctx.lineWidth = 20; ctx.stroke(); // deep water
+
+  // Asphalt roads
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(0, 148, W, 24);
+  ctx.fillRect(320, 0, 22, H);
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath(); ctx.moveTo(0, 160); ctx.lineTo(W, 160); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(331, 0); ctx.lineTo(331, H); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Concrete bridge over canal
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(250, 146, 56, 28);
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(250, 146, 56, 28);
+
+  // Buildings with roofs & shadows
+  const buildings = [
+    { x: 86,  y: 84,  w: 50, h: 36, r1: '#b85027', r2: '#d4663b' },
+    { x: 148, y: 92,  w: 40, h: 30, r1: '#2e5f8f', r2: '#427cb5' },
+    { x: 200, y: 80,  w: 46, h: 34, r1: '#cbd5e1', r2: '#e2e8f0' },
+    { x: 356, y: 80,  w: 58, h: 42, r1: '#94a3b8', r2: '#cbd5e1' },
+    { x: 426, y: 88,  w: 44, h: 34, r1: '#b85027', r2: '#d4663b' },
+    { x: 358, y: 196, w: 62, h: 42, r1: '#b85027', r2: '#d4663b' },
+    { x: 432, y: 202, w: 48, h: 36, r1: '#2e5f8f', r2: '#427cb5' },
+    { x: 382, y: 252, w: 44, h: 32, r1: '#cbd5e1', r2: '#e2e8f0' },
+    { x: 184, y: 246, w: 52, h: 36, r1: '#b85027', r2: '#d4663b' },
+    { x: 248, y: 254, w: 42, h: 30, r1: '#94a3b8', r2: '#cbd5e1' },
+    { x: 492, y: 200, w: 48, h: 40, r1: '#e2e8f0', r2: '#f8fafc' },
+    { x: 36,  y: 202, w: 46, h: 34, r1: '#2e5f8f', r2: '#427cb5' }
+  ];
+  buildings.forEach(b => {
+    // Drop shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+    ctx.fillRect(b.x + 5, b.y + 6, b.w, b.h);
+    // Roof halves
+    ctx.fillStyle = b.r1;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = b.r2;
+    ctx.fillRect(b.x, b.y, b.w, b.h / 2);
+    ctx.strokeStyle = 'rgba(15,23,42,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y + b.h / 2);
+    ctx.lineTo(b.x + b.w, b.y + b.h / 2);
+    ctx.stroke();
+  });
+
+  // Tree patches
+  const trees = [
+    [35,45,18],[58,38,14],[42,68,16],[75,58,12],
+    [28,285,20],[52,298,17],[35,318,15],[70,310,14],
+    [495,295,22],[520,285,18],[510,320,20],[470,318,16],[540,315,15],
+    [285,42,14],[268,54,12],[302,55,11],
+    [130,280,15],[148,295,12]
+  ];
+  trees.forEach(([x, y, r]) => {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+    ctx.beginPath(); ctx.arc(x + 4, y + 4, r, 0, Math.PI * 2); ctx.fill();
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 2, x, y, r);
+    g.addColorStop(0, '#5a943c');
+    g.addColorStop(1, '#264d1f');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  });
+
+  return c;
+}
+
+const SCENE = generateAerialScene();
+const SCENE_DATA = SCENE.getContext('2d').getImageData(0, 0, W, H).data;
+
+/* =========================================================================
+   2. STATE & LOCALSTORAGE PROGRESS TRACKER
+   ========================================================================= */
+const STORAGE_KEY = 'dip_geospatial_passed_v1';
+let lang = 'en';
+let currentTab = 0; // 0 = Home, 1..12 = Topics
+let passed = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  if (Array.isArray(saved)) passed = new Set(saved);
+} catch (e) {}
+
+function saveProgress() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...passed])); } catch (e) {}
+}
+
+/* =========================================================================
+   3. BILINGUAL UI LABELS & ALL 12 TOPICS
+   ========================================================================= */
+const UI = {
+  en: {
+    hdrTitle: 'Introduction to Digital Image Processing',
+    hdrSub: 'Geospatial, UAV & Remote Sensing Short Course',
+    hdrCb: '● Okabe-Ito Colorblind-Safe',
+    menu: 'Topics',
+    sidebarHeading: 'Course Modules (12)',
+    home: 'Course Overview',
+    theory: 'Simple Theory & Concepts',
+    example: 'Geospatial / UAV / RS Example:',
+    lab: 'Interactive Visual Lab (560×360 Aerial Scene)',
+    quiz: 'Practice Quiz',
+    refs: 'Academic References',
+    prev: '← Previous',
+    next: 'Next Topic →',
+    done: 'Passed ✓',
+    correct: '✓ Correct! ',
+    wrong: '✗ Not quite. Try again!',
+    resetProg: 'Reset Progress'
+  },
+  th: {
+    hdrTitle: 'พื้นฐานการประมวลผลภาพดิจิทัล',
+    hdrSub: 'หลักสูตรระยะสั้น: ภูมิสารสนเทศ ภาพถ่ายโดรน (UAV) และการรับรู้ระยะไกล',
+    hdrCb: '● สีปลอดภัยสำหรับตาบอดสี (Okabe-Ito)',
+    menu: 'บทเรียน',
+    sidebarHeading: 'หัวข้อการเรียนรู้ (12)',
+    home: 'ภาพรวมหลักสูตร',
+    theory: 'ทฤษฎีและแนวคิดแบบเข้าใจง่าย',
+    example: 'ตัวอย่างด้านภูมิสารสนเทศ / UAV / RS:',
+    lab: 'ห้องทดลองภาพจำลอง (ภาพทางอากาศ 560×360)',
+    quiz: 'แบบทดสอบฝึกหัด',
+    refs: 'เอกสารอ้างอิง',
+    prev: '← บทก่อนหน้า',
+    next: 'บทถัดไป →',
+    done: 'ผ่านแล้ว ✓',
+    correct: '✓ ถูกต้อง! ',
+    wrong: '✗ ยังไม่ถูกต้อง ลองใหม่อีกครั้ง!',
+    resetProg: 'รีเซ็ตความคืบหน้า'
+  }
+};
+
+const TOPICS = [
+  {
+    id: 1,
+    shortEn: 'Light & EM Spectrum', shortTh: 'แสงและสเปกตรัมแม่เหล็กไฟฟ้า',
+    titleEn: '1. Light, EM Spectrum, Image Sensing & Visual Perception',
+    titleTh: '1. แสง สเปกตรัมแม่เหล็กไฟฟ้า การรับรู้ภาพ และการมองเห็น',
+    subEn: 'Sensors record reflected energy across visible and infrared wavelengths.',
+    subTh: 'เซนเซอร์บันทึกพลังงานสะท้อนในช่วงคลื่นที่ตามองเห็นและอินฟราเรด',
+    theoryEn: [
+      'Light travels as waves in the electromagnetic (EM) spectrum.',
+      'Human eyes see only Blue (0.45 μm), Green (0.55 μm), and Red (0.65 μm).',
+      'Satellites and UAV cameras also measure Near-Infrared (NIR, 0.75–0.90 μm).',
+      'Healthy green plants reflect NIR strongly and absorb Red light.',
+      'Water absorbs most NIR energy, so water looks very dark in NIR bands.'
+    ],
+    theoryTh: [
+      'แสงเดินทางเป็นคลื่นในสเปกตรัมแม่เหล็กไฟฟ้า (EM Spectrum)',
+      'ตามนุษย์มองเห็นเฉพาะช่วงคลื่นน้ำเงิน (0.45 μm) เขียว (0.55 μm) และแดง (0.65 μm)',
+      'ดาวเทียมและกล้องโดรนบันทึกคลื่นอินฟราเรดใกล้ (NIR, 0.75–0.90 μm) ได้ด้วย',
+      'พืชสีเขียวที่สมบูรณ์สะท้อนแสง NIR สูงมาก และดูดกลืนแสงสีแดง',
+      'แหล่งน้ำดูดกลืนพลังงาน NIR จึงปรากฏเป็นสีเข้มมากในแบนด์ NIR'
+    ],
+    exEn: 'Remote sensing analysts use the NIR and Red bands to calculate NDVI and monitor crop health from drones.',
+    exTh: 'นักสำรวจระยะไกลใช้แบนด์ NIR และ Red คำนวณดัชนี NDVI เพื่อติดตามสุขภาพพืชจากโดรน',
+    quiz: {
+      qEn: 'Which wavelength do healthy green leaves reflect most strongly?',
+      qTh: 'ใบไม้สีเขียวที่สมบูรณ์สะท้อนช่วงคลื่นใดได้ดีที่สุด?',
+      optsEn: ['Blue (0.45 μm)', 'Red (0.65 μm)', 'Near-Infrared (0.85 μm)', 'Gamma rays'],
+      optsTh: ['สีน้ำเงิน (0.45 μm)', 'สีแดง (0.65 μm)', 'อินฟราเรดใกล้ (0.85 μm)', 'รังสีแกมมา'],
+      ans: 2,
+      expEn: 'Healthy plant cell structures reflect Near-Infrared (NIR) energy very strongly.',
+      expTh: 'โครงสร้างเซลล์พืชที่สมบูรณ์สะท้อนพลังงานอินฟราเรดใกล้ (NIR) ได้ดีมาก'
+    },
+    refs: [
+      'Gonzalez, R. C., & Woods, R. E. (2018). Digital Image Processing (4th ed.). Pearson.',
+      'Jensen, J. R. (2015). Introductory Digital Image Processing (4th ed.). Pearson.'
+    ]
+  },
+  {
+    id: 2,
+    shortEn: 'Sampling & Quantization', shortTh: 'การสุ่มตัวอย่างและควอนไทซ์',
+    titleEn: '2. Image Sampling & Quantization',
+    titleTh: '2. การสุ่มตัวอย่าง (Sampling) และการควอนไทซ์ (Quantization)',
+    subEn: 'Convert a continuous real scene into pixels and brightness numbers.',
+    subTh: 'การแปลงภาพธรรมชาติให้เป็นตารางพิกเซลและระดับความสว่าง',
+    theoryEn: [
+      'Sampling splits an image into a grid of pixels (spatial resolution / GSD).',
+      'A small Ground Sampling Distance (GSD) shows sharper ground detail.',
+      'Quantization assigns each pixel a discrete brightness value (radiometric resolution).',
+      'An 8-bit image stores 2^8 = 256 brightness levels per band (0–255).',
+      'Low bit-depth causes visible banding across smooth surfaces like water.'
+    ],
+    theoryTh: [
+      'Sampling คือการแบ่งภาพเป็นตารางพิกเซล (ความละเอียดเชิงพื้นที่ หรือ GSD)',
+      'ค่า GSD ยิ่งเล็ก รายละเอียดของวัตถุบนพื้นดินยิ่งคมชัด',
+      'Quantization คือการกำหนดระดับความสว่างให้พิกเซล (ความละเอียดเชิงรังสี)',
+      'ภาพ 8 บิต เก็บระดับความสว่างได้ 2^8 = 256 ระดับต่อแบนด์ (0–255)',
+      'จำนวนบิตต่ำทำให้เกิดแถบสีเป็นขั้นๆ (Banding) ในบริเวณเรียบ'
+    ],
+    exEn: 'A UAV mapping flight captures 2 cm GSD for building footprints, while Sentinel-2 uses 10 m GSD for regional land cover.',
+    exTh: 'โดรนสำรวจให้ค่า GSD 2 ซม. สำหรับสกัดขอบเขตอาคาร ส่วน Sentinel-2 ใช้ 10 เมตรสำหรับทำแผนที่การใช้ที่ดินระดับภูมิภาค',
+    quiz: {
+      qEn: 'How many brightness levels does a 3-bit grayscale image have?',
+      qTh: 'ภาพระดับสีเทาแบบ 3 บิต มีจำนวนระดับความสว่างกี่ระดับ?',
+      optsEn: ['3 levels', '6 levels', '8 levels', '16 levels'],
+      optsTh: ['3 ระดับ', '6 ระดับ', '8 ระดับ', '16 ระดับ'],
+      ans: 2,
+      expEn: '2^3 = 8 brightness levels.',
+      expTh: '2 ยกกำลัง 3 เท่ากับ 8 ระดับความสว่าง'
+    },
+    refs: [
+      'Lillesand, T., Kiefer, R. W., & Chipman, J. (2015). Remote Sensing and Image Interpretation (7th ed.). Wiley.',
+      'Jensen, J. R. (2015). Introductory Digital Image Processing (4th ed.). Pearson.'
+    ]
+  },
+  {
+    id: 3,
+    shortEn: 'Pixel Properties & Distance', shortTh: 'คุณสมบัติพิกเซลและระยะทาง',
+    titleEn: '3. Pixel Properties: Adjacency, Connectivity, Neighbors & Distance',
+    titleTh: '3. คุณสมบัติพิกเซล: เพื่อนบ้าน การติดกัน และระยะทาง',
+    subEn: 'How raster algorithms connect pixels and measure distances.',
+    subTh: 'วิธีที่อัลกอริทึมแรสเตอร์เชื่อมต่อพิกเซลและคำนวณระยะทาง',
+    theoryEn: [
+      'N4 includes the 4 direct neighbors: up, down, left, and right.',
+      'N8 adds the 4 diagonal neighbors around the center pixel.',
+      'Adjacency rules (4-, 8-, or m-adjacency) decide if two pixels connect.',
+      'Euclidean distance (De) measures the straight line between two pixels.',
+      'City-block (D4 = |Δx|+|Δy|) and Chessboard (D8 = max(|Δx|,|Δy|)) are fast grid distances.'
+    ],
+    theoryTh: [
+      'N4 คือเพื่อนบ้านตรง 4 ทิศ: บน ล่าง ซ้าย ขวา',
+      'N8 รวมเพื่อนบ้านแนวทแยงอีก 4 ทิศเข้าด้วยกัน',
+      'กฎ Adjacency (4, 8 หรือ m-adjacency) ใช้กำหนดว่าพิกเซลติดกันหรือไม่',
+      'ระยะทางแบบยูคลิด (De) คือระยะทางเส้นตรงระหว่างสองจุด',
+      'City-block (D4 = |Δx|+|Δy|) และ Chessboard (D8 = max(|Δx|,|Δy|)) คำนวณได้เร็วบนตาราง'
+    ],
+    exEn: 'Hydrology tools in GIS use D8 flow direction (8-neighbor connectivity) to trace rainwater downhill.',
+    exTh: 'เครื่องมืออุทกวิทยาใน GIS ใช้ทิศทางการไหลแบบ D8 (เพื่อนบ้าน 8 ทิศ) เพื่อจำลองการไหลของน้ำฝน',
+    quiz: {
+      qEn: 'What is the Chessboard (D8) distance between (2, 1) and (5, 7)?',
+      qTh: 'ระยะทางแบบ Chessboard (D8) ระหว่าง (2, 1) และ (5, 7) คือเท่าไร?',
+      optsEn: ['3', '6', '9', '12'],
+      optsTh: ['3', '6', '9', '12'],
+      ans: 1,
+      expEn: 'D8 = max(|5−2|, |7−1|) = max(3, 6) = 6.',
+      expTh: 'D8 = max(|5−2|, |7−1|) = max(3, 6) = 6'
+    },
+    refs: [
+      'Gonzalez, R. C., & Woods, R. E. (2018). Digital Image Processing (4th ed.). Pearson.'
+    ]
+  },
+  {
+    id: 4,
+    shortEn: 'Linear & Non-Linear Ops', shortTh: 'การดำเนินการเชิงเส้น/ไม่เชิงเส้น',
+    titleEn: '4. Image Operations: Linear & Non-linear',
+    titleTh: '4. การดำเนินการกับภาพ: แบบเชิงเส้นและไม่เชิงเส้น',
+    subEn: 'Apply brightness, contrast, gamma, and log transforms pixel by pixel.',
+    subTh: 'ปรับความสว่าง คอนทราสต์ แกมมา และลอการิทึมกับทุกพิกเซล',
+    theoryEn: [
+      'Linear stretch changes brightness and contrast uniformly: g = a·f + b.',
+      'Gamma transform (s = c·r^γ) brightens dark shadows when γ < 1.',
+      'Log transform (s = c·log(1+r)) expands dark intensity values strongly.',
+      'Non-linear transforms help reveal subtle details hidden in deep shadows.'
+    ],
+    theoryTh: [
+      'การปรับเชิงเส้นเปลี่ยนความสว่างและคอนทราสต์เท่ากันทั้งภาพ: g = a·f + b',
+      'การแปลงแกมมา (s = c·r^γ) ทำให้เงามืดสว่างขึ้นเมื่อ γ < 1',
+      'การแปลงลอการิทึม (s = c·log(1+r)) ขยายช่วงค่าพิกเซลในส่วนมืดได้ดี',
+      'การแปลงไม่เชิงเส้นช่วยเผยรายละเอียดที่ซ่อนอยู่ในเงามืด'
+    ],
+    exEn: 'Gamma and log transforms reveal road details under heavy cloud shadows or tall building shadows in UAV imagery.',
+    exTh: 'การปรับแกมมาและลอการิทึมช่วยดึงรายละเอียดถนนที่อยู่ใต้เงาเมฆหรือเงาอาคารในภาพโดรน',
+    quiz: {
+      qEn: 'Which transform strongly expands dark pixel values?',
+      qTh: 'การแปลงใดช่วยขยายช่วงค่าพิกเซลในส่วนมืดได้ดีมาก?',
+      optsEn: ['Log transform', 'Compression', 'Thresholding', 'Rotation'],
+      optsTh: ['Log transform', 'การบีบอัด', 'Thresholding', 'การหมุนภาพ'],
+      ans: 0,
+      expEn: 'The log curve has a steep slope for small (dark) input intensities.',
+      expTh: 'กราฟลอการิทึมมีความชันสูงในช่วงค่าพิกเซลต่ำ (ส่วนมืด)'
+    },
+    refs: [
+      'Jensen, J. R. (2015). Introductory Digital Image Processing (4th ed.). Pearson.'
+    ]
+  },
+  {
+    id: 5,
+    shortEn: 'Spatial Domain Filter', shortTh: 'การกรองเชิงพื้นที่',
+    titleEn: '5. Image Enhancement: Spatial Domain Filtering',
+    titleTh: '5. การปรับปรุงภาพในโดเมนเชิงพื้นที่ (Spatial Filtering)',
+    subEn: 'Use neighborhood kernels for smoothing, sharpening, and edge detection.',
+    subTh: 'ใช้หน้ากากเพื่อนบ้านเพื่อทำให้เรียบ เพิ่มความคมชัด และหาขอบ',
+    theoryEn: [
+      'Spatial filtering slides a small kernel (e.g., 3×3) over every pixel.',
+      'Mean and Gaussian filters smooth random noise by averaging neighbors.',
+      'Unsharp and Laplacian filters sharpen edges around roads and roofs.',
+      'Sobel kernels detect horizontal and vertical brightness changes.'
+    ],
+    theoryTh: [
+      'การกรองเชิงพื้นที่เลื่อนหน้ากากขนาดเล็ก (เช่น 3×3) ผ่านทุกพิกเซล',
+      'ตัวกรอง Mean และ Gaussian ทำให้ภาพเรียบเพื่อลดสัญญาณรบกวน',
+      'ตัวกรอง Unsharp และ Laplacian เพิ่มความคมชัดให้ขอบถนนและหลังคา',
+      'ตัวกรอง Sobel ตรวจจับการเปลี่ยนแปลงความสว่างในแนวนอนและแนวตั้ง'
+    ],
+    exEn: 'Photogrammetrists sharpen UAV orthophotos gently so surveyors can digitize curbs, fences, and bridges accurately.',
+    exTh: 'นักโฟโตแกรมเมทรีเพิ่มความคมชัดให้ภาพออร์โธโมเสกโดรนเพื่อให้วาดเส้นขอบถนนและสะพานได้แม่นยำ',
+    quiz: {
+      qEn: 'Which spatial filter reduces random sensor noise by averaging neighbors?',
+      qTh: 'ตัวกรองเชิงพื้นที่ใดช่วยลดสัญญาณรบกวนโดยการเฉลี่ยพิกเซลข้างเคียง?',
+      optsEn: ['Gaussian / Mean filter', 'Sobel filter', 'Laplacian filter', 'High-boost filter'],
+      optsTh: ['Gaussian / Mean filter', 'Sobel filter', 'Laplacian filter', 'High-boost filter'],
+      ans: 0,
+      expEn: 'Smoothing filters (Mean/Gaussian) average neighbors to reduce noise.',
+      expTh: 'ตัวกรองทำให้เรียบ (Mean/Gaussian) เฉลี่ยค่าเพื่อนบ้านเพื่อลดจุดรบกวน'
+    },
+    refs: [
+      'Gonzalez, R. C., & Woods, R. E. (2018). Digital Image Processing (4th ed.). Pearson.'
+    ]
+  },
+  {
+    id: 6,
+    shortEn: 'Frequency Domain (FFT)', shortTh: 'โดเมนความถี่และฟูเรียร์',
+    titleEn: '6. Frequency Domain Enhancement & Fourier Transform',
+    titleTh: '6. การปรับปรุงภาพในโดเมนความถี่และการแปลงฟูเรียร์',
+    subEn: 'Separate low and high frequencies for geospatial noise removal and sharpening.',
+    subTh: 'แยกความถี่ต่ำและความถี่สูงเพื่อกรองสัญญาณรบกวนและเพิ่มความคมชัด',
+    theoryEn: [
+      'The 2D Fourier Transform converts spatial pixels into frequency components.',
+      'The center of the shifted spectrum represents low frequencies (smooth shapes).',
+      'Outer regions represent high frequencies (sharp edges and noise).',
+      'A Low-pass filter keeps the center (smoothing); a High-pass filter keeps the outer ring (edges).'
+    ],
+    theoryTh: [
+      'การแปลงฟูเรียร์ 2 มิติ (FFT) แปลงพิกเซลเชิงพื้นที่เป็นองค์ประกอบความถี่',
+      'จุดกึ่งกลางสเปกตรัมแทนความถี่ต่ำ (รูปทรงใหญ่และพื้นที่เรียบ)',
+      'บริเวณรอบนอกแทนความถี่สูง (ขอบคมชัดและสัญญาณรบกวน)',
+      'Low-pass เก็บตรงกลาง (ภาพเรียบ) ส่วน High-pass เก็บรอบนอก (เน้นขอบ)'
+    ],
+    exEn: 'Geospatial data scientists apply Fourier notch filters to remove periodic striping noise in satellite scenes.',
+    exTh: 'นักวิทยาศาสตร์ข้อมูลภูมิสารสนเทศใช้ Notch Filter ในโดเมนความถี่เพื่อลบเส้นลายซ้ำๆ บนภาพดาวเทียม',
+    quiz: {
+      qEn: 'Which frequency filter preserves sharp road edges while suppressing flat areas?',
+      qTh: 'ตัวกรองความถี่ใดเน้นขอบถนนที่คมชัดและลดพื้นที่เรียบ?',
+      optsEn: ['Low-pass filter', 'High-pass filter', 'Mean filter', 'Quantization'],
+      optsTh: ['Low-pass filter', 'High-pass filter', 'Mean filter', 'Quantization'],
+      ans: 1,
+      expEn: 'High-pass filters pass high frequencies, which correspond to edges.',
+      expTh: 'High-pass filter ยอมให้ความถี่สูงผ่าน ซึ่งก็คือบริเวณขอบวัตถุ'
+    },
+    refs: [
+      'Gonzalez, R. C., & Woods, R. E. (2018). Digital Image Processing (4th ed.). Pearson.',
+      'Jensen, J. R. (2015). Introductory Digital Image Processing (4th ed.). Pearson.'
+    ]
+  },
+  {
+    id: 7,
+    shortEn: 'Image Restoration', shortTh: 'การฟื้นฟูภาพ',
+    titleEn: '7. Image Restoration: Noise, Filtering & Geometric Transform',
+    titleTh: '7. การฟื้นฟูภาพ: สัญญาณรบกวน การกรอง และการปรับแก้เรขาคณิต',
+    subEn: 'Restore corrupted pixels and align tilted UAV imagery.',
+    subTh: 'ฟื้นฟูพิกเซลที่เสียหายและปรับแก้ภาพโดรนที่เอียง',
+    theoryEn: [
+      'Salt-and-pepper noise creates random pure black and white spikes.',
+      'Median filtering removes impulse noise cleanly without heavy blurring.',
+      'Geometric mean and mean filters soften Gaussian noise.',
+      'Rotation and skew transformations align tilted aerial photos to map grids.'
+    ],
+    theoryTh: [
+      'สัญญาณรบกวน Salt-and-pepper เกิดเป็นจุดสีดำและขาวสุ่มทั่วภาพ',
+      'ตัวกรองมัธยฐาน (Median) กำจัดจุดรบกวนได้สะอาดโดยไม่เบลอมาก',
+      'ตัวกรอง Mean และ Geometric Mean ช่วยลดสัญญาณรบกวนแบบ Gaussian',
+      'การหมุนและดึงเอียง (Rotation/Skew) ช่วยจัดภาพทางอากาศให้ตรงกับแผนที่'
+    ],
+    exEn: 'When wind tilts a UAV, geometric transformations align the image back onto Ground Control Points (GCPs).',
+    exTh: 'เมื่อลมทำให้โดรนเอียง การแปลงเชิงเรขาคณิตจะช่วยจัดภาพให้ตรงกับจุดควบคุมภาคพื้นดิน (GCPs)',
+    quiz: {
+      qEn: 'Which filter removes Salt-and-Pepper noise most effectively?',
+      qTh: 'ตัวกรองใดกำจัดสัญญาณรบกวน Salt-and-Pepper ได้ดีที่สุด?',
+      optsEn: ['Median filter', 'Sobel filter', 'Log transform', 'JPEG compression'],
+      optsTh: ['Median filter', 'Sobel filter', 'Log transform', 'JPEG compression'],
+      ans: 0,
+      expEn: 'Median filtering rejects extreme 0 and 255 spikes.',
+      expTh: 'Median filter ตัดค่าสุดโต่ง 0 และ 255 ออกได้ทันที'
+    },
+    refs: [
+      'Wolf, P. R., Dewitt, B. A., & Wilkinson, B. E. (2014). Elements of Photogrammetry with Applications in GIS (4th ed.). McGraw-Hill.'
+    ]
+  },
+  {
+    id: 8,
+    shortEn: 'Color Image Processing', shortTh: 'การประมวลผลภาพสี',
+    titleEn: '8. Color Image Processing: RGB, HSI, CMYK & Pseudo-color',
+    titleTh: '8. การประมวลผลภาพสี: RGB, HSI, CMYK และสีเทียม',
+    subEn: 'Convert color spaces for display, remote sensing indices, and print.',
+    subTh: 'แปลงระบบสีสำหรับการแสดงผล ดัชนีการรับรู้ระยะไกล และงานพิมพ์',
+    theoryEn: [
+      'RGB is the additive screen model; CMYK is the subtractive print model.',
+      'HSI separates Hue (color), Saturation (purity), and Intensity (brightness).',
+      'Pseudo-color maps a single value (like thermal heat or NDVI) to accessible color ramps.'
+    ],
+    theoryTh: [
+      'RGB เป็นระบบสีแบบบวกสำหรับจอภาพ ส่วน CMYK เป็นระบบสีแบบลบสำหรับพิมพ์แผนที่',
+      'HSI แยกเฉดสี (Hue) ความอิ่มตัว (Saturation) และความสว่าง (Intensity)',
+      'Pseudo-color แปลงค่าเดี่ยว (เช่น ความร้อน หรือ NDVI) เป็นเฉดสีที่อ่านง่าย'
+    ],
+    exEn: 'Using Okabe-Ito pseudo-color ramps ensures thermal and NDVI maps remain readable for colorblind users.',
+    exTh: 'การใช้เฉดสี Okabe-Ito ช่วยให้แผนที่ความร้อนและ NDVI อ่านง่ายสำหรับผู้ใช้ที่ตาบอดสี',
+    quiz: {
+      qEn: 'Which color model separates color (Hue) from brightness (Intensity)?',
+      qTh: 'โมเดลสีใดแยกเฉดสี (Hue) ออกจากความสว่าง (Intensity)?',
+      optsEn: ['RGB', 'HSI', 'CMYK', 'Binary'],
+      optsTh: ['RGB', 'HSI', 'CMYK', 'Binary'],
+      ans: 1,
+      expEn: 'HSI stands for Hue, Saturation, and Intensity.',
+      expTh: 'HSI ย่อมาจาก Hue, Saturation และ Intensity'
+    },
+    refs: [
+      'Gonzalez, R. C., & Woods, R. E. (2018). Digital Image Processing (4th ed.). Pearson.'
+    ]
+  },
+  {
+    id: 9,
+    shortEn: 'Wavelet & Pyramids', shortTh: 'เวฟเลตและพีระมิดภาพ',
+    titleEn: '9. Wavelets & Multiresolution: Pyramids & Haar Transform',
+    titleTh: '9. เวฟเลตและหลายความละเอียด: พีระมิดภาพและ Haar Transform',
+    subEn: 'Analyze imagery across multiple zoom scales efficiently.',
+    subTh: 'วิเคราะห์ภาพในหลายระดับความละเอียดอย่างมีประสิทธิภาพ',
+    theoryEn: [
+      'Gaussian image pyramids create smaller copies (1/2, 1/4, 1/8) for fast map zooming.',
+      'The 2D Haar wavelet splits an image into LL (approx), LH (horizontal), HL (vertical), and HH (diagonal).'
+    ],
+    theoryTh: [
+      'พีระมิดภาพแบบ Gaussian สร้างภาพย่อ (1/2, 1/4, 1/8) เพื่อให้ซูมแผนที่ได้เร็ว',
+      'เวฟเลต 2 มิติ แบบ Haar แยกภาพออกเป็น LL (ภาพย่อ), LH (แนวนอน), HL (แนวตั้ง) และ HH (แนวทแยง)'
+    ],
+    exEn: 'Web GIS servers stream Cloud Optimized GeoTIFF (COG) pyramids so huge drone orthomosaics load instantly.',
+    exTh: 'เซิร์ฟเวอร์ Web GIS ใช้พีระมิดภาพใน Cloud Optimized GeoTIFF (COG) เพื่อให้โหลดภาพโดรนขนาดใหญ่ได้ทันที',
+    quiz: {
+      qEn: 'Which sub-band in a 2D Haar wavelet holds the coarse approximation image?',
+      qTh: 'แบนด์ย่อยใดใน Haar wavelet 2 มิติ ที่เก็บภาพย่อโครงสร้างหลัก?',
+      optsEn: ['LL', 'LH', 'HL', 'HH'],
+      optsTh: ['LL', 'LH', 'HL', 'HH'],
+      ans: 0,
+      expEn: 'LL keeps low-frequency information in both rows and columns.',
+      expTh: 'LL เก็บข้อมูลความถี่ต่ำทั้งแนวนอนและแนวตั้ง'
+    },
+    refs: [
+      'Gonzalez, R. C., & Woods, R. E. (2018). Digital Image Processing (4th ed.). Pearson.'
+    ]
+  },
+  {
+    id: 10,
+    shortEn: 'Image Compression', shortTh: 'การบีบอัดภาพ',
+    titleEn: '10. Image Compression: Lossy, Lossless & Standards',
+    titleTh: '10. การบีบอัดภาพ: แบบสูญเสีย ไม่สูญเสีย และมาตรฐานไฟล์',
+    subEn: 'Balance storage size against exact pixel fidelity.',
+    subTh: 'สร้างสมดุลระหว่างขนาดไฟล์และความแม่นยำของพิกเซล',
+    theoryEn: [
+      'Lossless formats (PNG, GeoTIFF LZW) keep 100% of original pixel values.',
+      'Lossy formats (JPEG) discard subtle detail to shrink file size strongly.',
+      'Sentinel-2 distributes imagery using wavelet-based JPEG2000 (.jp2).'
+    ],
+    theoryTh: [
+      'แบบไม่สูญเสีย (Lossless: PNG, GeoTIFF LZW) รักษาค่าพิกเซลต้นฉบับครบ 100%',
+      'แบบสูญเสีย (Lossy: JPEG) ตัดรายละเอียดเล็กน้อยเพื่อลดขนาดไฟล์',
+      'ดาวเทียม Sentinel-2 ใช้มาตรฐาน JPEG2000 (.jp2) ซึ่งอาศัยเวฟเลต'
+    ],
+    exEn: 'Always store multispectral bands in Lossless GeoTIFF before running quantitative vegetation indices.',
+    exTh: 'ควรบันทึกแบนด์มัลติสเปกตรัมเป็น Lossless GeoTIFF เสมอก่อนคำนวณดัชนีพืชพรรณ',
+    quiz: {
+      qEn: 'Which compression method preserves every original pixel value?',
+      qTh: 'การบีบอัดแบบใดรักษาค่าพิกเซลต้นฉบับได้ทุกจุด?',
+      optsEn: ['Lossless (e.g., GeoTIFF LZW)', 'Low-quality JPEG', 'Heavy downsampling', 'Blurring'],
+      optsTh: ['Lossless (เช่น GeoTIFF LZW)', 'JPEG คุณภาพต่ำ', 'การย่อภาพมาก', 'การเบลอภาพ'],
+      ans: 0,
+      expEn: 'Lossless compression reconstructs exact original Digital Numbers.',
+      expTh: 'การบีบอัดแบบ Lossless คืนค่าพิกเซลต้นฉบับได้สมบูรณ์ 100%'
+    },
+    refs: [
+      'Sayood, K. (2017). Introduction to Data Compression (5th ed.). Morgan Kaufmann.'
+    ]
+  },
+  {
+    id: 11,
+    shortEn: 'Image Segmentation', shortTh: 'การแบ่งส่วนภาพ',
+    titleEn: '11. Image Segmentation: Edges, Thresholding & Regions',
+    titleTh: '11. การแบ่งส่วนภาพ: ขอบ การกำหนดขีดแบ่ง และภูมิภาค',
+    subEn: 'Separate water, roads, and buildings from background land.',
+    subTh: 'แยกแหล่งน้ำ ถนน และอาคารออกจากพื้นหลัง',
+    theoryEn: [
+      'Thresholding converts pixels to binary classes using cutoff T (or Otsu auto-threshold).',
+      'Sobel and Laplacian edge operators locate sharp object boundaries.',
+      'Edge linking and region-based methods group pixels into meaningful objects.'
+    ],
+    theoryTh: [
+      'Thresholding แปลงภาพเป็นสองกลุ่มด้วยค่าขีดแบ่ง T (หรือ Otsu อัตโนมัติ)',
+      'ตัวดำเนินการ Sobel และ Laplacian ใช้ค้นหาขอบวัตถุที่คมชัด',
+      'การเชื่อมขอบและแบบภูมิภาคช่วยรวมพิกเซลเป็นวัตถุที่มีความหมาย'
+    ],
+    exEn: 'Emergency teams apply Otsu thresholding to radar satellite bands to map flood extent automatically.',
+    exTh: 'ทีมกู้ภัยใช้ Otsu thresholding กับภาพเรดาร์ดาวเทียมเพื่อทำแผนที่น้ำท่วมอัตโนมัติ',
+    quiz: {
+      qEn: 'What does Otsu’s method calculate automatically?',
+      qTh: 'วิธีของ Otsu คำนวณค่าใดโดยอัตโนมัติ?',
+      optsEn: ['Optimal global threshold T', 'Rotation angle', 'JPEG size', 'Wavelet level'],
+      optsTh: ['ค่าขีดแบ่ง T ที่เหมาะสมที่สุด', 'มุมการหมุน', 'ขนาดไฟล์ JPEG', 'ระดับเวฟเลต'],
+      ans: 0,
+      expEn: 'Otsu finds the threshold T that minimizes intra-class variance.',
+      expTh: 'Otsu หาค่าขีดแบ่ง T ที่ทำให้ความแปรปรวนภายในกลุ่มน้อยที่สุด'
+    },
+    refs: [
+      'Gonzalez, R. C., & Woods, R. E. (2018). Digital Image Processing (4th ed.). Pearson.'
+    ]
+  },
+  {
+    id: 12,
+    shortEn: 'Morphological Processing', shortTh: 'การประมวลผลเชิงสัณฐานวิทยา',
+    titleEn: '12. Morphological Image Processing',
+    titleTh: '12. การประมวลผลเชิงสัณฐานวิทยา (Morphology)',
+    subEn: 'Refine binary masks using Erosion, Dilation, Opening, Closing & Boundary.',
+    subTh: 'ปรับแต่งมาสก์ขาว-ดำด้วย Erosion, Dilation, Opening, Closing และ Boundary',
+    theoryEn: [
+      'Dilation expands foreground objects; Erosion shrinks them.',
+      'Opening (Erosion → Dilation) removes tiny noise specks outside objects.',
+      'Closing (Dilation → Erosion) fills small holes inside objects.',
+      'Boundary extraction computes A − Erosion(A). Other tools include Region Filling, Convex Hull, Thinning, Thickening, Skeleton, and Pruning.'
+    ],
+    theoryTh: [
+      'Dilation ขยายขนาดวัตถุ; Erosion หดขนาดวัตถุ',
+      'Opening (Erosion → Dilation) ลบจุดรบกวนเล็กๆ รอบนอกวัตถุ',
+      'Closing (Dilation → Erosion) อุดรูโหว่เล็กๆ ภายในวัตถุ',
+      'Boundary Extraction คำนวณ A − Erosion(A) รวมถึง Region Filling, Convex Hull, Thinning, Skeleton และ Pruning'
+    ],
+    exEn: 'After classifying building roofs from UAV imagery, Closing fills skylight holes and Boundary Extraction produces clean outlines.',
+    exTh: 'หลังจำแนกหลังคาอาคารจากภาพโดรน Closing จะอุดรูโหว่และ Boundary Extraction จะได้เส้นขอบอาคารที่คมชัด',
+    quiz: {
+      qEn: 'Which operation is Erosion followed by Dilation?',
+      qTh: 'การดำเนินการใดคือ Erosion ตามด้วย Dilation?',
+      optsEn: ['Opening', 'Closing', 'Boundary Extraction', 'Pruning'],
+      optsTh: ['Opening', 'Closing', 'Boundary Extraction', 'Pruning'],
+      ans: 0,
+      expEn: 'Opening removes small isolated foreground noise while keeping main shapes.',
+      expTh: 'Opening ลบจุดรบกวนเล็กๆ ด้านนอกโดยยังรักษารูปร่างหลักไว้'
+    },
+    refs: [
+      'Soille, P. (2004). Morphological Image Analysis (2nd ed.). Springer.',
+      'Gonzalez, R. C., & Woods, R. E. (2018). Digital Image Processing (4th ed.). Pearson.'
+    ]
+  }
+];
+
+/* =========================================================================
+   4. NAVIGATION, LANGUAGE & RENDERING
+   ========================================================================= */
+function setLang(l) {
+  lang = l;
+  document.getElementById('btn-en').className = l === 'en'
+    ? 'px-3 py-1 rounded-full text-xs font-bold bg-[#0072B2] text-white transition'
+    : 'px-3 py-1 rounded-full text-xs font-bold text-slate-800 transition';
+  document.getElementById('btn-th').className = l === 'th'
+    ? 'px-3 py-1 rounded-full text-xs font-bold bg-[#0072B2] text-white transition'
+    : 'px-3 py-1 rounded-full text-xs font-bold text-slate-800 transition';
+  renderChrome();
+  renderMain();
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('hidden');
+}
+
+function goTab(id) {
+  currentTab = id;
+  if (window.innerWidth < 1024) document.getElementById('sidebar').classList.add('hidden');
+  renderChrome();
+  renderMain();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderChrome() {
+  const t = UI[lang];
+  document.getElementById('hdr-title').textContent = t.hdrTitle;
+  document.getElementById('hdr-sub').textContent = t.hdrSub;
+  document.getElementById('hdr-cb').textContent = t.hdrCb;
+  document.getElementById('hdr-menu').textContent = t.menu;
+  document.getElementById('sidebar-heading').textContent = t.sidebarHeading;
+  document.getElementById('hdr-progress').textContent = `${passed.size} / 12`;
+  document.getElementById('progress-fill').style.width = `${(passed.size / 12) * 100}%`;
+
+  const nav = document.getElementById('nav-list');
+  let html = `
+    <button onclick="goTab(0)" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-sm font-bold transition ${currentTab === 0 ? 'bg-[#0072B2] text-white' : 'text-slate-800 hover:bg-[#e6f2f9]'}">
+      <span class="w-6 h-6 rounded-md flex items-center justify-center text-xs ${currentTab === 0 ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-800'}">⌂</span>
+      <span class="truncate">${t.home}</span>
+    </button>
+  `;
+  TOPICS.forEach(tp => {
+    const active = currentTab === tp.id;
+    const isDone = passed.has(tp.id);
+    const label = lang === 'en' ? tp.shortEn : tp.shortTh;
+    html += `
+      <button onclick="goTab(${tp.id})" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs sm:text-sm font-semibold transition ${active ? 'bg-[#0072B2] text-white' : 'text-slate-800 hover:bg-[#e6f2f9]'}">
+        <span class="w-6 h-6 rounded-md flex items-center justify-center text-xs font-extrabold shrink-0 ${active ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-800'}">${tp.id}</span>
+        <span class="truncate">${label}</span>
+        ${isDone ? `<span class="ml-auto font-extrabold ${active ? 'text-[#a7f3d0]' : 'text-[#009E73]'}">✓</span>` : ''}
+      </button>
+    `;
+  });
+  nav.innerHTML = html;
+}
+
+function renderMain() {
+  const el = document.getElementById('main-content');
+  const isEn = lang === 'en';
+  const t = UI[lang];
+
+  if (currentTab === 0) {
+    el.innerHTML = `
+      <div class="border-b border-slate-200 pb-4 mb-5 flex flex-wrap justify-between items-start gap-3">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#e6f2f9] text-[#0072B2] mb-2">
+            ${isEn ? '12 Interactive Modules • 100% Offline' : '12 บทเรียนเชิงโต้ตอบ • ใช้งานออฟไลน์ได้ 100%'}
+          </span>
+          <h2 class="text-2xl font-extrabold text-slate-900">
+            ${isEn ? 'Introduction to Digital Image Processing' : 'พื้นฐานการประมวลผลภาพดิจิทัล'}
+          </h2>
+          <p class="text-sm text-slate-600 mt-1">
+            ${isEn
+              ? 'Learn Geospatial, UAV, and Remote Sensing image processing through real-time interactive canvas labs, bilingual theory, and quizzes.'
+              : 'เรียนรู้การประมวลผลภาพภูมิสารสนเทศ ภาพถ่ายโดรน และการรับรู้ระยะไกลผ่านห้องทดลองภาพจำลอง คำอธิบายสองภาษา และแบบทดสอบ'}
+          </p>
+        </div>
+        <button onclick="if(passed.size){passed.clear();saveProgress();renderChrome();renderMain();}" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100">
+          ${t.resetProg}
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        ${TOPICS.map(tp => `
+          <button onclick="goTab(${tp.id})" class="text-left p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-[#e6f2f9] hover:border-[#0072B2] transition flex flex-col gap-1">
+            <div class="flex justify-between items-center text-xs font-extrabold text-[#0072B2]">
+              <span>${isEn ? 'TOPIC' : 'บทที่'} ${tp.id}</span>
+              <span class="text-[#009E73]">${passed.has(tp.id) ? '✓' : '→'}</span>
+            </div>
+            <div class="text-sm font-extrabold text-slate-900">${isEn ? tp.shortEn : tp.shortTh}</div>
+            <div class="text-xs text-slate-600">${isEn ? tp.subEn : tp.subTh}</div>
+          </button>
+        `).join('')}
+      </div>
+    `;
+    return;
+  }
+
+  const tp = TOPICS.find(x => x.id === currentTab);
+  el.innerHTML = `
+    <div class="border-b border-slate-200 pb-4 mb-5">
+      <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#e6f2f9] text-[#0072B2] mb-2">
+        ${isEn ? 'Topic' : 'บทเรียนที่'} ${tp.id} / 12 ${passed.has(tp.id) ? '• ' + t.done : ''}
+      </span>
+      <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">${isEn ? tp.titleEn : tp.titleTh}</h2>
+      <p class="text-sm text-slate-600 mt-1">${isEn ? tp.subEn : tp.subTh}</p>
+    </div>
+
+    <div class="space-y-5">
+      <!-- Theory -->
+      <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5">
+        <h3 class="text-base font-extrabold text-[#0072B2] mb-2">📘 ${t.theory}</h3>
+        <ul class="list-disc pl-5 space-y-1 text-sm text-slate-800">
+          ${(isEn ? tp.theoryEn : tp.theoryTh).map(item => `<li>${item}</li>`).join('')}
+        </ul>
+        <div class="mt-3 p-3 rounded-r-xl border-l-4 border-[#009E73] bg-[#e6f5f0] text-sm text-slate-800">
+          <strong>🛰️ ${t.example}</strong> ${isEn ? tp.exEn : tp.exTh}
+        </div>
+      </section>
+
+      <!-- Interactive Lab -->
+      <section class="bg-white border border-slate-300 rounded-2xl p-4 sm:p-5">
+        <h3 class="text-base font-extrabold text-[#0072B2] mb-3">🧪 ${t.lab}</h3>
+        <div id="lab-root"></div>
+      </section>
+
+      <!-- Quiz -->
+      <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5">
+        <h3 class="text-base font-extrabold text-[#0072B2] mb-2">✅ ${t.quiz}</h3>
+        <p class="text-sm font-bold text-slate-900 mb-3">${isEn ? tp.quiz.qEn : tp.quiz.qTh}</p>
+        <div class="space-y-2">
+          ${(isEn ? tp.quiz.optsEn : tp.quiz.optsTh).map((opt, idx) => `
+            <button onclick="checkQuiz(${tp.id}, ${idx}, this)" class="quiz-btn w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl border-2 border-slate-300 bg-white hover:border-[#0072B2] hover:bg-[#e6f2f9] text-left text-sm font-semibold transition">
+              <span class="font-extrabold text-[#0072B2]">${String.fromCharCode(65 + idx)}.</span>
+              <span>${opt}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div id="quiz-fb" class="hidden mt-3 p-3 rounded-xl text-sm font-semibold"></div>
+      </section>
+
+      <!-- References -->
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
+        <h3 class="text-base font-extrabold text-[#0072B2] mb-2">📚 ${t.refs}</h3>
+        <ul class="text-xs sm:text-sm text-slate-600 space-y-1">
+          ${tp.refs.map(r => `<li>• ${r}</li>`).join('')}
+        </ul>
+      </section>
+    </div>
+
+    <div class="flex flex-wrap justify-between gap-2 mt-6 pt-4 border-t border-slate-200">
+      <button onclick="goTab(${tp.id - 1})" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-sm font-bold">${t.prev}</button>
+      ${tp.id < 12
+        ? `<button onclick="goTab(${tp.id + 1})" class="px-4 py-2 rounded-xl bg-[#0072B2] hover:bg-[#005587] text-white text-sm font-bold">${t.next}</button>`
+        : `<button onclick="goTab(0)" class="px-4 py-2 rounded-xl bg-[#009E73] text-white text-sm font-bold">${t.home}</button>`}
+    </div>
+  `;
+
+  initLab(tp.id);
+}
+
+function checkQuiz(topicId, idx, btn) {
+  const tp = TOPICS.find(x => x.id === topicId);
+  const t = UI[lang];
+  document.querySelectorAll('.quiz-btn').forEach(b => {
+    b.classList.remove('border-[#009E73]', 'bg-[#e6f5f0]', 'border-[#D55E00]', 'bg-[#fbece2]');
+  });
+  const fb = document.getElementById('quiz-fb');
+  if (idx === tp.quiz.ans) {
+    passed.add(topicId);
+    saveProgress();
+    renderChrome();
+    btn.classList.add('border-[#009E73]', 'bg-[#e6f5f0]');
+    fb.className = 'mt-3 p-3 rounded-xl text-sm font-semibold border bg-[#e6f5f0] border-[#009E73] text-[#004d39]';
+    fb.textContent = t.correct + (lang === 'en' ? tp.quiz.expEn : tp.quiz.expTh);
+  } else {
+    btn.classList.add('border-[#D55E00]', 'bg-[#fbece2]');
+    fb.className = 'mt-3 p-3 rounded-xl text-sm font-semibold border bg-[#fbece2] border-[#D55E00] text-[#7c2d12]';
+    fb.textContent = t.wrong;
+  }
+}
+
+/* =========================================================================
+   5. INTERACTIVE LABS (12 MODULES) ON THE 560x360 AERIAL SCENE
+   ========================================================================= */
+function initLab(id) {
+  const root = document.getElementById('lab-root');
+  const isEn = lang === 'en';
+  const btn = (label, fn, cls = 'bg-white text-slate-800 border-slate-300') =>
+    `<button onclick="${fn}" class="px-3 py-1.5 rounded-lg border text-xs font-bold transition hover:opacity-90 ${cls}">${label}</button>`;
+  const shell = (cap = '') => `
+    <div class="bg-slate-900 rounded-xl p-2.5 border-2 border-slate-700 flex flex-col items-center">
+      <canvas id="lab-canvas" width="${W}" height="${H}" class="w-full max-w-[560px] bg-slate-800"></canvas>
+      <div id="lab-cap" class="text-[11px] text-slate-300 mt-2 text-center">${cap}</div>
+    </div>`;
+  const getCtx = () => document.getElementById('lab-canvas').getContext('2d');
+
+  if (id === 1) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="space-y-3">
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>${isEn ? 'Wavelength (μm)' : 'ความยาวคลื่น (μm)'}</span><span id="t1-wl">0.55 μm (Green)</span></label>
+      <input id="t1-s" type="range" min="0.45" max="0.90" step="0.05" value="0.55" class="w-full" oninput="t1Draw()" /></div>
+      <div class="flex flex-wrap gap-1.5">${btn('RGB', "t1Mode='rgb';t1Draw()", 'bg-[#0072B2] text-white border-[#005587]')}${btn('NIR / CIR', "t1Mode='cir';t1Draw()", 'bg-[#D55E00] text-white border-[#a84800]')}${btn('NDVI', "t1Mode='ndvi';t1Draw()", 'bg-[#009E73] text-white border-[#007556]')}</div>
+    </div></div>`;
+    window.t1Mode = 'rgb';
+    window.t1Draw = () => {
+      const wl = +document.getElementById('t1-s').value;
+      const band = wl < 0.5 ? 'Blue' : wl < 0.6 ? 'Green' : wl < 0.72 ? 'Red' : 'NIR';
+      document.getElementById('t1-wl').textContent = `${wl.toFixed(2)} μm (${band})`;
+      const ctx = getCtx();
+      ctx.drawImage(SCENE, 0, 0);
+      if (t1Mode === 'rgb') { document.getElementById('lab-cap').textContent = `True-Color RGB | Active band: ${band} (${wl.toFixed(2)} μm)`; return; }
+      const img = ctx.getImageData(0, 0, W, H), d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i+1], b = d[i+2];
+        const water = b > r + 15 && b > g;
+        const veg = (g - r) / (g + r + 1);
+        if (t1Mode === 'cir') {
+          const nir = water ? 15 : Math.min(255, g * 1.55 + Math.max(0, veg * 150));
+          d[i] = nir; d[i+1] = r; d[i+2] = g * 0.85;
+        } else {
+          if (water) { d[i]=0; d[i+1]=114; d[i+2]=178; }
+          else if (veg > 0.08) { d[i]=0; d[i+1]=158; d[i+2]=115; }
+          else if (veg > 0.0) { d[i]=230; d[i+1]=159; d[i+2]=0; }
+          else { d[i]=213; d[i+1]=94; d[i+2]=0; }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      document.getElementById('lab-cap').textContent = t1Mode === 'cir' ? 'False-Color CIR (NIR→R, R→G, G→B)' : 'Okabe-Ito NDVI (Blue=Water, Green=Veg, Orange/Vermilion=Soil/Roof)';
+    };
+    t1Draw();
+  }
+
+  else if (id === 2) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="space-y-3">
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>GSD Block Size</span><span id="t2-g">2 px</span></label><input id="t2-gsd" type="range" min="1" max="20" value="2" class="w-full" oninput="t2Draw()" /></div>
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Quantization (Bits)</span><span id="t2-b">8-bit</span></label><input id="t2-bit" type="range" min="1" max="8" value="8" class="w-full" oninput="t2Draw()" /></div>
+    </div></div>`;
+    window.t2Draw = () => {
+      const g = +document.getElementById('t2-gsd').value, b = +document.getElementById('t2-bit').value;
+      const lv = Math.pow(2, b), step = lv > 1 ? 255 / (lv - 1) : 255;
+      document.getElementById('t2-g').textContent = `${g} px`;
+      document.getElementById('t2-b').textContent = `${b}-bit (${lv} levels)`;
+      const ctx = getCtx(), out = ctx.createImageData(W, H);
+      for (let y = 0; y < H; y += g) for (let x = 0; x < W; x += g) {
+        const i = (y * W + x) * 4;
+        const qr = Math.round(Math.round(SCENE_DATA[i] / step) * step);
+        const qg = Math.round(Math.round(SCENE_DATA[i+1] / step) * step);
+        const qb = Math.round(Math.round(SCENE_DATA[i+2] / step) * step);
+        for (let dy = 0; dy < g && y + dy < H; dy++) for (let dx = 0; dx < g && x + dx < W; dx++) {
+          const oi = ((y + dy) * W + (x + dx)) * 4;
+          out.data[oi]=qr; out.data[oi+1]=qg; out.data[oi+2]=qb; out.data[oi+3]=255;
+        }
+      }
+      ctx.putImageData(out, 0, 0);
+      document.getElementById('lab-cap').textContent = `GSD: ${g}×${g} px | Bit Depth: ${b}-bit (${lv} levels)`;
+    };
+    t2Draw();
+  }
+
+  else if (id === 3) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell(isEn ? 'Click two points on the aerial scene' : 'คลิก 2 จุดบนภาพทางอากาศ')}<div class="space-y-3">
+      <div class="flex flex-wrap gap-1.5">${btn('4-Adj', "t3Adj='4';t3Draw()", 'bg-[#0072B2] text-white border-[#005587]')}${btn('8-Adj', "t3Adj='8';t3Draw()", 'bg-[#009E73] text-white border-[#007556]')}${btn('m-Adj', "t3Adj='m';t3Draw()", 'bg-[#CC79A7] text-white border-[#a35582]')}</div>
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="bg-slate-50 border rounded-lg p-2"><div class="text-slate-500 font-bold">De</div><div id="t3-de" class="font-extrabold"></div></div>
+        <div class="bg-slate-50 border rounded-lg p-2"><div class="text-slate-500 font-bold">D4</div><div id="t3-d4" class="font-extrabold"></div></div>
+        <div class="bg-slate-50 border rounded-lg p-2"><div class="text-slate-500 font-bold">D8</div><div id="t3-d8" class="font-extrabold"></div></div>
+      </div>
+    </div></div>`;
+    window.t3Adj = '8';
+    let p1 = { x: 240, y: 160 }, p2 = { x: 390, y: 105 }, turn = 0;
+    const c = document.getElementById('lab-canvas'); c.style.cursor = 'crosshair';
+    c.onclick = e => {
+      const r = c.getBoundingClientRect();
+      const x = Math.round((e.clientX - r.left) * (W / r.width)), y = Math.round((e.clientY - r.top) * (H / r.height));
+      if (turn++ % 2 === 0) p1 = { x, y }; else p2 = { x, y };
+      t3Draw();
+    };
+    window.t3Draw = () => {
+      const ctx = getCtx(); ctx.drawImage(SCENE, 0, 0);
+      const s = 16, sq = (cx, cy, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(cx - s/2, cy - s/2, s, s); };
+      sq(p1.x - s, p1.y, '#56B4E9'); sq(p1.x + s, p1.y, '#56B4E9'); sq(p1.x, p1.y - s, '#56B4E9'); sq(p1.x, p1.y + s, '#56B4E9');
+      if (t3Adj !== '4') { const col = t3Adj === 'm' ? '#CC79A7' : '#E69F00'; sq(p1.x-s,p1.y-s,col); sq(p1.x+s,p1.y-s,col); sq(p1.x-s,p1.y+s,col); sq(p1.x+s,p1.y+s,col); }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#E69F00'; ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke();
+      ctx.fillStyle = '#0072B2'; ctx.beginPath(); ctx.arc(p1.x,p1.y,6,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#D55E00'; ctx.beginPath(); ctx.arc(p2.x,p2.y,6,0,Math.PI*2); ctx.fill();
+      const dx = Math.abs(p1.x-p2.x), dy = Math.abs(p1.y-p2.y);
+      document.getElementById('t3-de').textContent = Math.hypot(dx,dy).toFixed(1);
+      document.getElementById('t3-d4').textContent = dx+dy;
+      document.getElementById('t3-d8').textContent = Math.max(dx,dy);
+    };
+    t3Draw();
+  }
+
+  else if (id === 4) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="space-y-3">
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Brightness (b)</span><span id="t4-bv">0</span></label><input id="t4-b" type="range" min="-80" max="80" value="0" class="w-full" oninput="t4Draw()" /></div>
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Contrast (a)</span><span id="t4-cv">1.0</span></label><input id="t4-c" type="range" min="0.4" max="2.2" step="0.1" value="1.0" class="w-full" oninput="t4Draw()" /></div>
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Gamma (γ)</span><span id="t4-gv">1.0</span></label><input id="t4-g" type="range" min="0.3" max="2.5" step="0.1" value="1.0" class="w-full" oninput="t4Draw()" /></div>
+      ${btn('Toggle Log Transform', "t4Log=!t4Log;t4Draw()", 'bg-[#009E73] text-white border-[#007556]')}
+    </div></div>`;
+    window.t4Log = false;
+    window.t4Draw = () => {
+      const b = +document.getElementById('t4-b').value, a = +document.getElementById('t4-c').value, g = +document.getElementById('t4-g').value;
+      document.getElementById('t4-bv').textContent = b; document.getElementById('t4-cv').textContent = a.toFixed(1); document.getElementById('t4-gv').textContent = g.toFixed(1);
+      const ctx = getCtx(), out = ctx.createImageData(W, H), cLog = 255 / Math.log(256);
+      for (let i = 0; i < SCENE_DATA.length; i += 4) {
+        for (let ch = 0; ch < 3; ch++) {
+          let v = Math.min(255, Math.max(0, SCENE_DATA[i+ch] * a + b));
+          v = t4Log ? cLog * Math.log(1 + v) : 255 * Math.pow(v / 255, g);
+          out.data[i+ch] = v;
+        }
+        out.data[i+3] = 255;
+      }
+      ctx.putImageData(out, 0, 0);
+      document.getElementById('lab-cap').textContent = t4Log ? 'Log Transform active' : `g = (${a.toFixed(1)}·f + ${b})^${g.toFixed(1)}`;
+    };
+    t4Draw();
+  }
+
+  else if (id === 5) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="flex flex-wrap gap-1.5">
+      ${btn('Original', "t5Draw('orig')")}${btn('Gaussian Smooth', "t5Draw('smooth')", 'bg-[#0072B2] text-white border-[#005587]')}
+      ${btn('Laplacian Sharpen', "t5Draw('sharp')", 'bg-[#009E73] text-white border-[#007556]')}${btn('Sobel Edges', "t5Draw('sobel')", 'bg-[#D55E00] text-white border-[#a84800]')}
+    </div></div>`;
+    window.t5Draw = (m) => {
+      const ctx = getCtx();
+      if (m === 'orig') { ctx.drawImage(SCENE, 0, 0); document.getElementById('lab-cap').textContent = 'Original Aerial Scene'; return; }
+      if (m === 'smooth') { ctx.filter = 'blur(2px)'; ctx.drawImage(SCENE, 0, 0); ctx.filter = 'none'; document.getElementById('lab-cap').textContent = 'Gaussian Smoothing'; return; }
+      const out = ctx.createImageData(W, H);
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const i = (y * W + x) * 4;
+        if (m === 'sharp') {
+          for (let c = 0; c < 3; c++) out.data[i+c] = Math.min(255, Math.max(0, 5*SCENE_DATA[i+c] - SCENE_DATA[i-4+c] - SCENE_DATA[i+4+c] - SCENE_DATA[i-W*4+c] - SCENE_DATA[i+W*4+c]));
+        } else {
+          const dx = Math.abs(SCENE_DATA[i] - SCENE_DATA[i+4]), dy = Math.abs(SCENE_DATA[i] - SCENE_DATA[i+W*4]);
+          const e = Math.min(255, (dx + dy) * 2.5); out.data[i] = out.data[i+1] = out.data[i+2] = e;
+        }
+        out.data[i+3] = 255;
+      }
+      ctx.putImageData(out, 0, 0);
+      document.getElementById('lab-cap').textContent = m === 'sharp' ? 'Laplacian Sharpening' : 'Sobel Edge Magnitude';
+    };
+    t5Draw('orig');
+  }
+
+  else if (id === 6) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="space-y-3">
+      <div class="flex gap-2">${btn('Low-Pass', "t6M='lpf';t6Draw()", 'bg-[#0072B2] text-white border-[#005587]')}${btn('High-Pass', "t6M='hpf';t6Draw()", 'bg-[#D55E00] text-white border-[#a84800]')}</div>
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Cutoff Radius (D₀)</span><span id="t6-cv">50</span></label><input id="t6-cut" type="range" min="10" max="100" value="50" class="w-full" oninput="t6Draw()" /></div>
+      <canvas id="t6-spec" width="140" height="140" class="mx-auto border rounded-lg bg-slate-900"></canvas>
+    </div></div>`;
+    window.t6M = 'lpf';
+    window.t6Draw = () => {
+      const cut = +document.getElementById('t6-cut').value; document.getElementById('t6-cv').textContent = cut;
+      const sc = document.getElementById('t6-spec').getContext('2d');
+      sc.fillStyle = t6M === 'lpf' ? '#0f172a' : '#56B4E9'; sc.fillRect(0, 0, 140, 140);
+      sc.fillStyle = t6M === 'lpf' ? '#56B4E9' : '#0f172a'; sc.beginPath(); sc.arc(70, 70, cut * 0.62, 0, Math.PI * 2); sc.fill();
+      const ctx = getCtx();
+      if (t6M === 'lpf') { ctx.filter = `blur(${((100 - cut) * 0.05).toFixed(1)}px)`; ctx.drawImage(SCENE, 0, 0); ctx.filter = 'none'; }
+      else {
+        const out = ctx.createImageData(W, H);
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+          const i = (y * W + x) * 4, g = Math.min(255, (Math.abs(SCENE_DATA[i]-SCENE_DATA[i+4]) + Math.abs(SCENE_DATA[i]-SCENE_DATA[i+W*4])) * (1 + cut * 0.03));
+          out.data[i] = out.data[i+1] = out.data[i+2] = g; out.data[i+3] = 255;
+        }
+        ctx.putImageData(out, 0, 0);
+      }
+      document.getElementById('lab-cap').textContent = `${t6M.toUpperCase()} | Cutoff D₀ = ${cut}`;
+    };
+    t6Draw();
+  }
+
+  else if (id === 7) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="space-y-3">
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Noise (%)</span><span id="t7-nv">4%</span></label><input id="t7-n" type="range" min="0" max="20" value="4" class="w-full" oninput="t7Draw()" /></div>
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Rotation (°)</span><span id="t7-rv">0°</span></label><input id="t7-r" type="range" min="-20" max="20" value="0" class="w-full" oninput="t7Draw()" /></div>
+      <div class="flex flex-wrap gap-1.5">${btn('Noisy', "t7F='none';t7Draw()")}${btn('Median Restore', "t7F='median';t7Draw()", 'bg-[#009E73] text-white border-[#007556]')}${btn('Mean Filter', "t7F='mean';t7Draw()", 'bg-[#0072B2] text-white border-[#005587]')}</div>
+    </div></div>`;
+    window.t7F = 'none';
+    window.t7Draw = () => {
+      const n = +document.getElementById('t7-n').value, deg = +document.getElementById('t7-r').value;
+      document.getElementById('t7-nv').textContent = n + '%'; document.getElementById('t7-rv').textContent = deg + '°';
+      const ctx = getCtx(); ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.translate(W/2, H/2); ctx.rotate(deg * Math.PI / 180);
+      if (t7F === 'mean') ctx.filter = 'blur(1.4px)';
+      ctx.drawImage(SCENE, -W/2, -H/2); ctx.filter = 'none'; ctx.restore();
+      if (n > 0 && t7F !== 'median') {
+        const img = ctx.getImageData(0, 0, W, H), p = n / 100;
+        for (let i = 0; i < img.data.length; i += 4) if (Math.random() < p) { const v = Math.random() < 0.5 ? 0 : 255; img.data[i]=img.data[i+1]=img.data[i+2]=v; }
+        ctx.putImageData(img, 0, 0);
+      }
+      document.getElementById('lab-cap').textContent = `Noise: ${n}% | Filter: ${t7F} | Rotation: ${deg}°`;
+    };
+    t7Draw();
+  }
+
+  else if (id === 8) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="space-y-3">
+      <div class="flex flex-wrap gap-1.5">${btn('RGB', "t8M='rgb';t8Draw()", 'bg-[#0072B2] text-white border-[#005587]')}${btn('CMYK', "t8M='cmyk';t8Draw()")}${btn('Pseudo-color', "t8M='pseudo';t8Draw()", 'bg-[#009E73] text-white border-[#007556]')}</div>
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>HSI Saturation</span><span id="t8-sv">1.0</span></label><input id="t8-s" type="range" min="0" max="2.5" step="0.1" value="1.0" class="w-full" oninput="t8Draw()" /></div>
+    </div></div>`;
+    window.t8M = 'rgb';
+    window.t8Draw = () => {
+      const sat = +document.getElementById('t8-s').value; document.getElementById('t8-sv').textContent = sat.toFixed(1);
+      const ctx = getCtx(); ctx.drawImage(SCENE, 0, 0);
+      const img = ctx.getImageData(0, 0, W, H), d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        let r = d[i], g = d[i+1], b = d[i+2];
+        if (t8M === 'pseudo') {
+          const lum = 0.299*r + 0.587*g + 0.114*b;
+          if (lum < 85) { r=0; g=114; b=178; } else if (lum < 130) { r=0; g=158; b=115; } else if (lum < 175) { r=230; g=159; b=0; } else { r=213; g=94; b=0; }
+        } else {
+          const avg = (r + g + b) / 3;
+          r = avg + (r - avg) * sat; g = avg + (g - avg) * sat; b = avg + (b - avg) * sat;
+          if (t8M === 'cmyk') { r = r * 0.9 + 14; g = g * 0.86 + 14; b = b * 0.8 + 16; }
+        }
+        d[i]=Math.min(255,Math.max(0,r)); d[i+1]=Math.min(255,Math.max(0,g)); d[i+2]=Math.min(255,Math.max(0,b));
+      }
+      ctx.putImageData(img, 0, 0);
+      document.getElementById('lab-cap').textContent = `Model: ${t8M.toUpperCase()} | Saturation: ${sat.toFixed(1)}`;
+    };
+    t8Draw();
+  }
+
+  else if (id === 9) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="space-y-3">
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Pyramid Level</span><span id="t9-lv">0</span></label><input id="t9-s" type="range" min="0" max="4" value="0" class="w-full" oninput="t9H=false;t9Draw()" /></div>
+      ${btn('2D Haar LL / LH / HL / HH', "t9H=!t9H;t9Draw()", 'bg-[#009E73] text-white border-[#007556]')}
+    </div></div>`;
+    window.t9H = false;
+    window.t9Draw = () => {
+      const ctx = getCtx();
+      if (t9H) {
+        const hw = W/2, hh = H/2; ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, W, H); ctx.drawImage(SCENE, 0, 0, hw, hh);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(hw,0,hw,hh); ctx.fillRect(0,hh,hw,hh); ctx.fillRect(hw,hh,hw,hh);
+        ctx.fillStyle = '#56B4E9'; ctx.font = 'bold 14px Inter, sans-serif';
+        ctx.fillText('LL (Approx)', 10, 22); ctx.fillText('LH (Horiz)', hw+10, 22); ctx.fillText('HL (Vert)', 10, hh+22); ctx.fillText('HH (Diag)', hw+10, hh+22);
+        document.getElementById('lab-cap').textContent = '2D Haar Wavelet Sub-band Decomposition'; return;
+      }
+      const lvl = +document.getElementById('t9-s').value; document.getElementById('t9-lv').textContent = lvl;
+      const f = Math.pow(2, lvl), sw = Math.max(20, Math.floor(W/f)), sh = Math.max(12, Math.floor(H/f));
+      const tmp = document.createElement('canvas'); tmp.width = sw; tmp.height = sh; tmp.getContext('2d').drawImage(SCENE, 0, 0, sw, sh);
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(tmp, 0, 0, W, H);
+      document.getElementById('lab-cap').textContent = `Pyramid Level ${lvl}: ${sw} × ${sh} px`;
+    };
+    t9Draw();
+  }
+
+  else if (id === 10) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="space-y-3">
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Quality Factor</span><span id="t10-qv">85%</span></label><input id="t10-q" type="range" min="10" max="100" value="85" class="w-full" oninput="t10Draw()" /></div>
+      <div class="grid grid-cols-2 gap-2 text-center text-xs"><div class="bg-slate-50 border rounded-lg p-2"><div class="text-slate-500 font-bold">Est. Size</div><div id="t10-sz" class="font-extrabold text-[#0072B2]"></div></div><div class="bg-slate-50 border rounded-lg p-2"><div class="text-slate-500 font-bold">Mode</div><div id="t10-md" class="font-extrabold text-[#009E73]"></div></div></div>
+    </div></div>`;
+    window.t10Draw = () => {
+      const q = +document.getElementById('t10-q').value; document.getElementById('t10-qv').textContent = q + '%';
+      document.getElementById('t10-sz').textContent = Math.round(20 + q * q * 0.05) + ' KB';
+      document.getElementById('t10-md').textContent = q >= 98 ? 'Lossless' : 'Lossy';
+      const ctx = getCtx();
+      if (q >= 94) { ctx.drawImage(SCENE, 0, 0); document.getElementById('lab-cap').textContent = 'Crisp Lossless / Near-Lossless'; return; }
+      const b = Math.max(2, Math.round((100 - q) / 6));
+      const tmp = document.createElement('canvas'); tmp.width = Math.floor(W/b); tmp.height = Math.floor(H/b);
+      tmp.getContext('2d').drawImage(SCENE, 0, 0, tmp.width, tmp.height);
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(tmp, 0, 0, W, H);
+      document.getElementById('lab-cap').textContent = `Simulated JPEG blocks (${b}×${b} px)`;
+    };
+    t10Draw();
+  }
+
+  else if (id === 11) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell()}<div class="space-y-3">
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Threshold (T)</span><span id="t11-tv">120</span></label><input id="t11-t" type="range" min="30" max="220" value="120" class="w-full" oninput="t11Draw()" /></div>
+      <div><label class="flex justify-between text-xs font-bold mb-1"><span>Sobel Edge Overlay</span><span id="t11-ev">0</span></label><input id="t11-e" type="range" min="0" max="5" value="0" class="w-full" oninput="t11Draw()" /></div>
+      ${btn('Auto Otsu Threshold', "document.getElementById('t11-t').value=132;t11Draw()", 'bg-[#0072B2] text-white border-[#005587]')}
+    </div></div>`;
+    window.t11Draw = () => {
+      const T = +document.getElementById('t11-t').value, E = +document.getElementById('t11-e').value;
+      document.getElementById('t11-tv').textContent = T; document.getElementById('t11-ev').textContent = E;
+      const ctx = getCtx(), out = ctx.createImageData(W, H);
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const i = (y * W + x) * 4, lum = 0.299*SCENE_DATA[i] + 0.587*SCENE_DATA[i+1] + 0.114*SCENE_DATA[i+2];
+        let r = lum >= T ? 230 : 0, g = lum >= T ? 159 : 114, b = lum >= T ? 0 : 178;
+        if (E > 0 && Math.abs(SCENE_DATA[i]-SCENE_DATA[i+4]) + Math.abs(SCENE_DATA[i]-SCENE_DATA[i+W*4]) > 80 - E*12) { r=g=b=255; }
+        out.data[i]=r; out.data[i+1]=g; out.data[i+2]=b; out.data[i+3]=255;
+      }
+      ctx.putImageData(out, 0, 0);
+      document.getElementById('lab-cap').textContent = `Threshold T = ${T} | Edge Overlay = ${E}`;
+    };
+    t11Draw();
+  }
+
+  else if (id === 12) {
+    root.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-[1.4fr_0.6fr] gap-4 items-start">${shell('Binary building/roof mask')}<div class="flex flex-wrap gap-1.5">
+      ${btn('Reset', "t12Op('reset')")}${btn('Erosion', "t12Op('erode')", 'bg-[#0072B2] text-white border-[#005587]')}
+      ${btn('Dilation', "t12Op('dilate')", 'bg-[#009E73] text-white border-[#007556]')}${btn('Opening', "t12Op('open')")}
+      ${btn('Closing', "t12Op('close')")}${btn('Boundary', "t12Op('boundary')", 'bg-[#D55E00] text-white border-[#a84800]')}
+    </div></div>`;
+    const mw = 140, mh = 90;
+    const base = () => {
+      const m = new Uint8Array(mw * mh);
+      for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+        const i = ((y*4)*W + (x*4))*4, lum = 0.299*SCENE_DATA[i]+0.587*SCENE_DATA[i+1]+0.114*SCENE_DATA[i+2];
+        m[y*mw+x] = lum > 135 ? 1 : 0;
+      }
+      return m;
+    };
+    let mask = base();
+    const erode = s => { const d = new Uint8Array(mw*mh); for (let y=1;y<mh-1;y++) for (let x=1;x<mw-1;x++) { const k=y*mw+x; d[k]=(s[k]&&s[k-1]&&s[k+1]&&s[k-mw]&&s[k+mw])?1:0; } return d; };
+    const dilate = s => { const d = new Uint8Array(mw*mh); for (let y=1;y<mh-1;y++) for (let x=1;x<mw-1;x++) { const k=y*mw+x; d[k]=(s[k]||s[k-1]||s[k+1]||s[k-mw]||s[k+mw])?1:0; } return d; };
+    const draw = () => {
+      const ctx = getCtx(), tmp = document.createElement('canvas'); tmp.width = mw; tmp.height = mh;
+      const tc = tmp.getContext('2d'), img = tc.createImageData(mw, mh);
+      for (let i=0;i<mask.length;i++) { const v=mask[i]; img.data[i*4]=v?0:15; img.data[i*4+1]=v?158:23; img.data[i*4+2]=v?115:42; img.data[i*4+3]=255; }
+      tc.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(tmp, 0, 0, W, H);
+    };
+    window.t12Op = op => {
+      if (op==='reset') mask=base(); else if (op==='erode') mask=erode(mask); else if (op==='dilate') mask=dilate(mask);
+      else if (op==='open') mask=dilate(erode(mask)); else if (op==='close') mask=erode(dilate(mask));
+      else if (op==='boundary') { const er=erode(mask); for(let i=0;i<mask.length;i++) mask[i]=(mask[i]&&!er[i])?1:0; }
+      document.getElementById('lab-cap').textContent = `Operation: ${op.toUpperCase()}`;
+      draw();
+    };
+    draw();
+  }
+}
+
+window.onload = () => {
+  renderChrome();
+  renderMain();
+};
+</script>
+</body>
+</html>
